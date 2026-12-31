@@ -1,0 +1,15 @@
+{
+  "name": "tray-maker",
+  "version": "1.0.0",
+  "description": "Browser app that generates 3D-printable storage trays, cut into printer-sized pieces joined by dovetails.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.19.12",
+    "manifold-3d": "4.0.0",
+    "three": "0.188.0"
+  }
+}

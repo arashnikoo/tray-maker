@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tray maker</title>
+<meta name="claude:search" content="Tray maker designs a 3D-printable storage tray of any size. You type the tray size, draw rectangular bins and round holes on a top view, and the page cuts the tray into pieces that fit the printer bed and joins them with dovetails. It shows a 3D preview and saves an STL file for each piece. A parametric organizer and parts-bin generator.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600&display=swap" rel="stylesheet">
+<style>
+/* layout: three columns on one screen: settings | top-view drawing board | 3D result and files */
+:root {
+  --bg: #e9ece8; --panel: #fafbf9; --ink: #1c2321; --muted: #5d6a65; --line: #cdd5d0;
+  --accent: #0c7566; --accent-ink: #ffffff; --warn: #a8481a;
+  --mat: #dbe2dc; --solid: #a9b5b0; --pocket: #f6f8f5; --joint: #b56a00; --jointfill: #c7b58d;
+  --piece-a: #86b3aa; --piece-b: #d9c592; --edge: #26302d;
+  --display: "Barlow Semi Condensed", "Arial Narrow", system-ui, sans-serif;
+  --body: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111614; --panel: #1a211f; --ink: #e4ebe7; --muted: #97a49f; --line: #2f3a36;
+    --accent: #41bfaa; --accent-ink: #05211c; --warn: #f08a55;
+    --mat: #161d1a; --solid: #4d5954; --pocket: #222b28; --joint: #e6ad4a; --jointfill: #6d6145;
+    --piece-a: #5f9a8f; --piece-b: #b59c63; --edge: #0b0f0e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111614; --panel: #1a211f; --ink: #e4ebe7; --muted: #97a49f; --line: #2f3a36;
+  --accent: #41bfaa; --accent-ink: #05211c; --warn: #f08a55;
+  --mat: #161d1a; --solid: #4d5954; --pocket: #222b28; --joint: #e6ad4a; --jointfill: #6d6145;
+  --piece-a: #5f9a8f; --piece-b: #b59c63; --edge: #0b0f0e;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 400 14px/1.4 var(--body); font-variant-numeric: tabular-nums; display: flex; flex-direction: column; }
+header { display: flex; align-items: baseline; gap: 16px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+h1 { font: 600 20px/1 var(--display); letter-spacing: .02em; margin: 0; text-transform: uppercase; }
+#summary { color: var(--muted); flex: 1; min-width: 200px; }
+#status { color: var(--muted); font-size: 13px; }
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: 296px minmax(0, 1.25fr) minmax(300px, 1fr); }
+main > section { min-height: 0; overflow: auto; }
+#controls, #output { background: var(--panel); padding: 14px 16px 24px; display: flex; flex-direction: column; gap: 18px; }
+#controls { border-right: 1px solid var(--line); }
+#output { border-left: 1px solid var(--line); }
+#editor { display: flex; flex-direction: column; overflow: hidden; }
+h2 { font: 600 13px/1.2 var(--display); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+.group { display: flex; flex-direction: column; gap: 8px; }
+.row { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; }
+.f { display: flex; flex-direction: column; gap: 3px; flex: 1 1 70px; min-width: 0; font-size: 12px; color: var(--muted); }
+.f > span { white-space: nowrap; }
+.f input { width: 100%; }
+input[type="number"], input[type="text"] { font: 500 14px/1.2 var(--body); font-variant-numeric: tabular-nums; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 6px 7px; }
+input:focus-visible, button:focus-visible, summary:focus-visible, svg:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.check { display: flex; gap: 8px; align-items: center; color: var(--ink); font-size: 13px; }
+button { font: 500 13px/1.2 var(--body); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 4px; padding: 7px 10px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+p { margin: 0; }
+.note { color: var(--muted); font-size: 13px; }
+details > summary { cursor: pointer; color: var(--muted); font-size: 13px; padding: 2px 0; }
+details[open] > summary { margin-bottom: 8px; }
+.inline { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; }
+.inline input { width: 56px; }
+#toolbar { display: flex; gap: 8px; align-items: center; padding: 10px 14px; flex-wrap: wrap; border-bottom: 1px solid var(--line); background: var(--panel); }
+#toolbar .sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 2px; }
+#toolbar .inline input { width: 56px; }
+#board { flex: 1; min-height: 240px; background: var(--mat); position: relative; }
+#top { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; display: block; outline: none; }
+#hint { padding: 7px 14px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); background: var(--panel); }
+/* top view */
+.tray { fill: var(--solid); }
+.item { fill: var(--pocket); stroke: var(--edge); stroke-opacity: .35; stroke-width: 1; vector-effect: non-scaling-stroke; cursor: move; }
+.item.shallow { fill-opacity: .72; }
+.wall { fill: var(--jointfill); pointer-events: none; }
+.cut { stroke: var(--joint); stroke-width: 1.5; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; pointer-events: none; }
+.tab { fill: var(--joint); pointer-events: none; }
+.selbox { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; pointer-events: none; }
+.handle { fill: var(--panel); stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.grip rect { fill: var(--joint); cursor: grab; }
+.grip text { fill: var(--panel); pointer-events: none; font-family: var(--body); font-weight: 600; }
+.lbl { fill: var(--muted); font-family: var(--body); font-weight: 500; pointer-events: none; }
+.lbl.strong { fill: var(--ink); font-weight: 600; }
+.draft { fill: var(--accent); fill-opacity: .18; stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: none; }
+/* output */
+#view { position: relative; height: 300px; min-height: 220px; background: var(--mat); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+#view canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#view .msg { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); padding: 16px; text-align: center; }
+#pieces { width: 100%; border-collapse: collapse; }
+#pieces td { padding: 6px 4px; border-top: 1px solid var(--line); vertical-align: middle; }
+#pieces td:first-child { font: 600 15px var(--display); width: 44px; }
+#pieces td:last-child { text-align: right; }
+.chip { display: inline-block; font-size: 12px; padding: 1px 7px; border-radius: 10px; border: 1px solid var(--warn); color: var(--warn); margin-left: 6px; }
+#warnings { display: flex; flex-direction: column; gap: 6px; }
+#warnings div { border-left: 3px solid var(--warn); padding: 4px 8px; background: var(--bg); font-size: 13px; }
+ol.steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+@media (max-width: 1180px) {
+  main { grid-template-columns: 296px minmax(0, 1fr); grid-template-rows: auto auto; overflow: auto; }
+  main > section { overflow: visible; }
+  #editor { min-height: 520px; overflow: hidden; }
+  #output { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--line); }
+  #view { height: 360px; }
+}
+@media (max-width: 720px) {
+  body { height: auto; min-height: 100%; }
+  main { display: flex; flex-direction: column; overflow: visible; }
+  main > section { overflow: visible; }
+  #controls { border-right: 0; border-bottom: 1px solid var(--line); }
+  #board { min-height: 360px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Tray maker</h1>
+  <div id="summary"></div>
+  <div id="status" role="status">Loading…</div>
+</header>
+<main>
+  <section id="controls" aria-label="Settings">
+    <div class="group">
+      <h2>Finished tray</h2>
+      <div class="row">
+        <label class="f"><span>Width, mm</span><input type="number" id="W" min="40" max="2000" step="1"></label>
+        <label class="f"><span>Length, mm</span><input type="number" id="D" min="40" max="2000" step="1"></label>
+        <label class="f"><span>Height, mm</span><input type="number" id="H" min="15" max="200" step="1"></label>
+      </div>
+    </div>
+
+    <div class="group">
+      <h2>Your printer</h2>
+      <div class="row">
+        <label class="f"><span>Bed width, mm</span><input type="number" id="bedX" min="80" max="1000" step="1"></label>
+        <label class="f"><span>Bed depth, mm</span><input type="number" id="bedY" min="80" max="1000" step="1"></label>
+        <label class="f"><span>Max height, mm</span><input type="number" id="bedZ" min="40" max="1000" step="1"></label>
+      </div>
+      <p class="note">The largest print your printer can make. The tray gets joints only if it does not fit this. Enter a little less than the full bed if you print with a skirt or brim.</p>
+    </div>
+
+    <div class="group">
+      <details>
+        <summary>Walls and fit</summary>
+        <div class="group">
+          <div class="row">
+            <label class="f"><span>Outside wall</span><input type="number" id="wall" min="1.2" max="10" step="0.1"></label>
+            <label class="f"><span>Floor</span><input type="number" id="floor" min="0.8" max="10" step="0.1"></label>
+            <label class="f"><span>Corner radius</span><input type="number" id="cornerR" min="0.5" max="20" step="0.5"></label>
+          </div>
+          <label class="f"><span>Dovetail clearance, mm (0.08 is a tight fit)</span><input type="number" id="fit" min="0" max="0.4" step="0.01"></label>
+          <label class="check"><input type="checkbox" id="scoop"> Rounded bin floors, front and back</label>
+        </div>
+      </details>
+    </div>
+
+    <div class="group">
+      <h2>Fill quickly</h2>
+      <div class="inline">Bins of about <input type="number" id="fillW" value="40" min="5" step="1" aria-label="Bin width"> × <input type="number" id="fillD" value="40" min="5" step="1" aria-label="Bin length"> mm</div>
+      <div class="row"><button id="fill">Fill the tray with bins</button><button id="clear">Remove all</button></div>
+    </div>
+
+    <div class="group" id="selGroup">
+      <h2 id="selTitle">Selected compartment</h2>
+      <p class="note" id="selNone">Nothing selected. Drag on the top view to draw a bin, or click a compartment to edit it.</p>
+      <div class="group" id="selRect" hidden>
+        <div class="row">
+          <label class="f"><span>From left</span><input type="number" id="rx" step="0.5"></label>
+          <label class="f"><span>From front</span><input type="number" id="ry" step="0.5"></label>
+        </div>
+        <div class="row">
+          <label class="f"><span>Width</span><input type="number" id="rw" step="0.5" min="2"></label>
+          <label class="f"><span>Length</span><input type="number" id="rd" step="0.5" min="2"></label>
+          <label class="f"><span>Depth</span><input type="number" id="rdepth" step="0.5" min="1" placeholder="full"></label>
+        </div>
+        <div class="inline">Split into <input type="number" id="splitN" value="2" min="1" max="40" step="1" aria-label="Columns"> × <input type="number" id="splitM" value="2" min="1" max="40" step="1" aria-label="Rows"> <button id="split">Split</button></div>
+        <div class="inline">Holes Ø <input type="number" id="holeD" value="12" min="2" step="0.5" aria-label="Hole diameter"> gap <input type="number" id="holeG" value="4" min="1" step="0.5" aria-label="Gap between holes"> <button id="holes">Make holes</button></div>
+      </div>
+      <div class="group" id="selRound" hidden>
+        <div class="row">
+          <label class="f"><span>Centre from left</span><input type="number" id="cx" step="0.5"></label>
+          <label class="f"><span>Centre from front</span><input type="number" id="cy" step="0.5"></label>
+        </div>
+        <div class="row">
+          <label class="f"><span>Diameter</span><input type="number" id="cdia" step="0.5" min="2"></label>
+          <label class="f"><span>Depth</span><input type="number" id="cdepth" step="0.5" min="1" placeholder="full"></label>
+        </div>
+      </div>
+      <div class="row" id="selActions" hidden><button id="dup">Duplicate</button><button id="del">Delete</button></div>
+    </div>
+
+    <div class="group">
+      <h2>Joints</h2>
+      <p class="note" id="jointNote"></p>
+      <div class="row"><button id="autoJoints">Place joints automatically</button></div>
+    </div>
+  </section>
+
+  <section id="editor" aria-label="Top view">
+    <div id="toolbar">
+      <button id="toolSelect" aria-pressed="true" title="Select and move (V)">Select</button>
+      <button id="toolRect" aria-pressed="false" title="Draw a rectangular bin (B)">Draw bin</button>
+      <button id="toolRound" aria-pressed="false" title="Place a round hole (H)">Place hole</button>
+      <span class="inline">Ø <input type="number" id="newDia" value="12" min="2" step="0.5" aria-label="Diameter of new holes"> mm</span>
+      <span class="sep"></span>
+      <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
+      <button id="redo" title="Redo (Ctrl+Y)">Redo</button>
+    </div>
+    <div id="board"><svg id="top" tabindex="0" role="application" aria-label="Top view of the tray. Draw and move compartments here."></svg></div>
+    <div id="hint">Top view, front at the bottom. Amber strips are joint walls; amber wedges are dovetails.</div>
+  </section>
+
+  <section id="output" aria-label="Result">
+    <div class="group">
+      <h2>3D preview</h2>
+      <div id="view"><canvas id="gl"></canvas></div>
+      <div class="inline"><label for="explode">Pull pieces apart</label><input type="range" id="explode" min="0" max="60" value="0" style="flex:1"><button id="refit">Reset view</button></div>
+    </div>
+    <div id="warnings"></div>
+    <div class="group">
+      <h2>Pieces to print</h2>
+      <table id="pieces"><tbody></tbody></table>
+      <div class="row"><button class="primary" id="zip">Save all pieces (.zip)</button></div>
+      <p class="note" id="saveNote"></p>
+    </div>
+    <div class="group">
+      <h2>Print and assemble</h2>
+      <ol class="steps" id="steps"></ol>
+    </div>
+    <div class="group">
+      <h2>Design file</h2>
+      <div class="row"><button id="saveDesign">Save design</button><button id="openDesign">Open design</button><button id="example">Load the example</button></div>
+      <input type="file" id="openFile" accept=".json,application/json" hidden>
+    </div>
+  </section>
+</main>
+<script type="module">/*BUNDLE*/</script>
+</body>
+</html>
