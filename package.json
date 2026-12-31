@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Browser app that generates 3D-printable storage trays, cut into printer-sized pieces joined by dovetails.",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "build": "node build.mjs"

@@ -47,3 +47,7 @@ This bundles `src/` into `tray-maker.html`.
 ## Third-party software
 
 The built page includes three.js and Manifold. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+## License
+
+[MIT](LICENSE). The bundled libraries keep their own licenses, listed in the notices above.
